@@ -899,12 +899,17 @@ function drawMinimap(){
 
 /* ══════ NET ══════ */
 const net = {
-  connected: false, ws: null, id: null, isHost: false, room: null,
+  connected: false, ws: null, serverUrl: null, id: null, isHost: false, room: null,
   remotePlayers: new Map(), sendTimer: 0, name: 'player',
   hasHostData: false,     // set true on first hostBots packet (guests only)
   started: false,
 };
 function sendNet(obj){ if(net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(obj)); }
+function multiplayerSocketUrl(){
+  if(net.serverUrl) return net.serverUrl;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return proto + '//' + location.host + '/ws';
+}
 function roomSettings(){ return {blueBots:settings.blueBots,redBots:settings.redBots,bluePlayers:settings.bluePlayers,redPlayers:settings.redPlayers}; }
 function setRoomControlsVisible(active){
   $('roomPanel').classList.toggle('on',active);
@@ -946,8 +951,7 @@ function renderRoom(msg={}){
   $('roomWait').textContent=net.isHost?'Room is open. Share the code, then start the match.':'Stay here until the host starts the match.';
 }
 function connectAndCreate(){
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const ws = new WebSocket(proto + '//' + location.host + '/ws');
+  const ws = new WebSocket(multiplayerSocketUrl());
   net.ws = ws;
   ws.onopen = ()=>{
     sendNet({ t:'create', name: net.name, team: settings.playerTeam, settings: {
@@ -960,8 +964,7 @@ function connectAndCreate(){
   ws.onclose = ()=>{ if(net.connected){ showMsg('DISCONNECTED', 'CONNECTION LOST', 0); } };
 }
 function connectAndJoin(code){
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const ws = new WebSocket(proto + '//' + location.host + '/ws');
+  const ws = new WebSocket(multiplayerSocketUrl());
   net.ws = ws;
   ws.onopen = ()=>{ sendNet({ t:'join', code, name: net.name, team: settings.playerTeam }); };
   ws.onmessage = handleNetMessage;
@@ -1952,6 +1955,7 @@ addEventListener('message',event=>{
   if(event.origin!==location.origin||event.source!==parent||event.data?.source!=='erangel-lobby')return;
   const data=event.data;
   if(data.type==='room-mode'&&!initialized){
+    net.serverUrl = typeof data.wsUrl === 'string' && /^wss?:\/\//.test(data.wsUrl) ? data.wsUrl : null;
     gameSettings={...DEFAULT_SETTINGS,...data.settings};net.name=data.name||'GHOST_01';renderer.shadowMap.enabled=gameSettings.shadows;
     importInventory(data.inventory||DEFAULT_INVENTORY);
     $('start').style.display='flex'; $('lobbyMsg').textContent='CREATE A ROOM OR JOIN WITH A CODE';
