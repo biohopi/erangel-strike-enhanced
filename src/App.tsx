@@ -43,6 +43,11 @@ type Panel =
   "loadout" | "armory" | "guide" | "settings" | "map" | "profile" | null;
 type Dropzone = "ERANGEL" | "TRAINING GROUNDS";
 
+// Android builds connect to the same Render room server as browser players.
+// Browser deployments default to same-origin secure WebSockets.
+const MULTIPLAYER_WS_URL =
+  (import.meta.env.VITE_MULTIPLAYER_WS_URL as string | undefined) || "";
+
 function App() {
   const [panel, setPanel] = useState<Panel>(null);
   const [inventory, setInventory] = useState<Inventory>(() =>
@@ -117,7 +122,13 @@ function App() {
       if (event.data.type === "ready") {
         setDeploying(false);
         if (sessionMode === "MULTIPLAYER") {
-          sendToGame({ type: "room-mode", inventory, settings, name });
+          sendToGame({
+            type: "room-mode",
+            inventory,
+            settings,
+            name,
+            wsUrl: MULTIPLAYER_WS_URL || undefined,
+          });
         } else {
           sendToGame({ type: "initialize", inventory, settings, mode, dropzone, name });
         }
